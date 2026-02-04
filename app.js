@@ -3,19 +3,22 @@
 
 async function fetchAndRender() {
   console.log("データ取得開始...");
+  const listElement = document.getElementById("medicineList");
+  if (!listElement) return;
+  listElement.innerHTML =
+    '<p class="text-center text-slate-500">読み込み中...</p>';
 
   // 1. Supabaseからデータを取得
   const { data, error } = await supabase.from("medicines").select("*");
 
   if (error) {
     console.error("取得エラー:", error);
-    document.getElementById("medicineList").innerHTML =
+    listElement.innerHTML =
       `<p class="text-red-500 text-center">エラーが発生しました: ${error.message}</p>`;
     return;
   }
 
   console.log("取得データ:", data);
-  const listElement = document.getElementById("medicineList");
 
   if (!data || data.length === 0) {
     listElement.innerHTML =
@@ -28,12 +31,14 @@ async function fetchAndRender() {
 
   // 3. 検索機能の紐付け
   const searchInput = document.getElementById("searchInput");
+  if (!searchInput) return;
   searchInput.addEventListener("input", (e) => {
     const term = e.target.value.toLowerCase();
     const filtered = data.filter(
       (m) =>
         (m.name && m.name.toLowerCase().includes(term)) ||
-        (m.symptoms && m.symptoms.toLowerCase().includes(term))
+        (getSymptomsText_(m.symptoms) &&
+          getSymptomsText_(m.symptoms).toLowerCase().includes(term))
     );
     render(filtered);
   });
@@ -46,8 +51,8 @@ function render(items) {
   items.forEach((item) => {
     const isLowStock = item.stock <= 0;
     const card = document.createElement("div");
-    card.className = `p-4 rounded-xl shadow-sm bg-white border-2 ${
-      isLowStock ? "border-red-200 bg-red-50" : "border-slate-100"
+    card.className = `medicine-card p-4 rounded-xl shadow-sm bg-white border-2 ${
+      isLowStock ? "out-of-stock" : "border-slate-100"
     }`;
 
     card.innerHTML = `
@@ -57,7 +62,7 @@ function render(items) {
             item.name || "名称不明"
           }</h2>
           <p class="text-sm text-slate-600">${
-            item.symptoms || "（症状未登録）"
+            getSymptomsText_(item.symptoms) || "（症状未登録）"
           }</p>
           <p class="text-xs mt-2 text-slate-400">所有者: ${
             item.owner || "共通"
@@ -78,4 +83,12 @@ function render(items) {
 }
 
 // 起動！
-fetchAndRender();
+document.addEventListener("DOMContentLoaded", () => {
+  fetchAndRender();
+});
+
+function getSymptomsText_(symptoms) {
+  if (!symptoms) return "";
+  if (Array.isArray(symptoms)) return symptoms.join(" / ");
+  return String(symptoms);
+}
